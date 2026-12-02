@@ -1,29 +1,50 @@
 package com.GroupA.frontend.model;
 
-/**
- * Design Pattern: Object Pool (Reusable Pooled Object)
- * Represents a single Solitaire Mahjong tile on the 3D layered grid.
- */
 public class Tile {
 
     // =========================================================================
     // UML ATTRIBUTES
     // =========================================================================
-    // TODO: Declare - x : int        (grid column / horizontal position)
-    // TODO: Declare - y : int        (grid row / vertical position)
-    // TODO: Declare - z : int        (layer / stack height, 0 = bottom layer)
-    // TODO: Declare - face : String  (tile suit & rank identifier, e.g., "bamboo_1", "dragon_red")
-    // TODO: Declare - active : boolean (whether this tile is currently in play on the board)
+    private int x;
+    private int y;
+    private int z; //the stack height
+    private String face;
+    private boolean active;
 
     // =========================================================================
     // CONSTRUCTORS & GETTERS / SETTERS
     // =========================================================================
-    // TODO: Implement constructor(s) and initialization helper for TilePool
-    // TODO: Implement getters and setters as needed by MahjongBoard and rendering
+    public Tile () { reset(); }
+    public Tile(int x, int y, int z, String face) { // [10]
+        init(x, y, z, face); // [11]
+    }
+    public void init (int x, int y, int z, String face) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.face = face;
+        this.active = true;
+    }
+
+    public int getX() { return x; }
+    public void setX (int x) { this.x = x; }
+    public int getY() { return y; }
+    public void setY (int y) { this.y = y; }
+    public int getZ() { return z; }
+    public void setZ (int z) { this.z = z; }
+    public String getFace() { return face; }
+    public void setFace (String Face) { this.face = face; }
+    public boolean isActive() { return active; }
+    public void setActive (boolean active) { this.active = active; }
 
     // =========================================================================
     // UML METHODS
     // =========================================================================
-    // TODO: Implement + reset()
-    //       Reset x, y, z, face, and active back to default/inactive values when returned to TilePool.
+    public void reset() {
+        this.x = 0;
+        this.y = 0;
+        this.z = 0;
+        this.face = null;
+        this.active = false;
+    }
 }
