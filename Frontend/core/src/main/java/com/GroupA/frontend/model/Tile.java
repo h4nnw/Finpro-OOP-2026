@@ -18,9 +18,10 @@ public class Tile {
         reset();
     }
 
-    public Tile(int x, int y, int z, String face) { // [10]
-        init(x, y, z, face); // [11]
+    public Tile(int x, int y, int z, String face) {
+        init(x, y, z, face);
     }
+
     public void init (int x, int y, int z, String face) {
         this.x = x;
         this.y = y;
@@ -36,7 +37,7 @@ public class Tile {
     public int getZ() { return z; }
     public void setZ (int z) { this.z = z; }
     public String getFace() { return face; }
-    public void setFace (String Face) { this.face = face; }
+    public void setFace (String face) { this.face = face; }
     public boolean isActive() { return active; }
     public void setActive (boolean active) { this.active = active; }
 
