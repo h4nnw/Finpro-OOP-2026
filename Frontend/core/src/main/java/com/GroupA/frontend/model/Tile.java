@@ -14,7 +14,10 @@ public class Tile {
     // =========================================================================
     // CONSTRUCTORS & GETTERS / SETTERS
     // =========================================================================
-    public Tile () { reset(); }
+    public Tile () {
+        reset();
+    }
+
     public Tile(int x, int y, int z, String face) { // [10]
         init(x, y, z, face); // [11]
     }
