@@ -1,6 +1,7 @@
 package com.GroupA.frontend.assets;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.graphics.Texture;
 
@@ -17,6 +18,8 @@ public class AssetManager {
     // TODO: Declare data structures (e.g., Map) to store loaded LibGDX Textures and Sounds
     private final Map<String, Texture> textures = new HashMap<>();
     private final Map<String, Sound> sounds = new HashMap<>();
+    private final Map<String, Music> musicTracks = new HashMap<>();
+    private Music currentMusic;
 
     // =========================================================================
     // CONSTRUCTOR
@@ -46,6 +49,14 @@ public class AssetManager {
             String key = "tile" + i;
             loadTexture(key, key + ".png");
         }
+
+        registerMusic("driverslicense", "driverslicense.mp3");
+        registerMusic("enoughforyou", "enoughforyou.mp3");
+        registerMusic("favourite crime", "favourite crime.mp3");
+        registerMusic("happier", "happier.mp3");
+        registerMusic("lacy", "lacy.mp3");
+        registerMusic("less", "less.mp3");
+        registerMusic("teenagedream", "teenagedream.mp3");
     }
 
     // TODO: Implement + loadTexture(...)
@@ -66,9 +77,76 @@ public class AssetManager {
 
     // TODO: Implement + registerSound(...)
     //       Load a LibGDX Sound effect from the assets folder and register it by key/name.
+    public void registerSound(String key, String path) {
+        if (sounds.containsKey(key)) {
+            return;
+        }
+        Sound sound = Gdx.audio.newSound(Gdx.files.internal(path));
+        sounds.put(key, sound);
+    }
 
     // =========================================================================
     // ADDITIONAL HELPERS (OPTIONAL)
     // =========================================================================
     // TODO: Add sound playback/retrieval helpers and a dispose() method to free GPU/audio resources
+    public void registerMusic(String key, String path) {
+        if (musicTracks.containsKey(key)) {
+            return;
+        }
+        Music music = Gdx.audio.newMusic(Gdx.files.internal(path));
+        music.setLooping(true);
+        musicTracks.put(key, music);
+    }
+
+    public Music getMusic(String key) {
+        return musicTracks.get(key);
+    }
+
+    public void playMusic(String key, float volume) {
+        Music nextMusic = musicTracks.get(key);
+        if (nextMusic == null) {
+            return;
+        }
+        if (currentMusic != null && currentMusic != nextMusic) {
+            currentMusic.stop();
+        }
+        currentMusic = nextMusic;
+        currentMusic.setVolume(volume);
+        currentMusic.play();
+    }
+
+    public void stopMusic() {
+        if (currentMusic != null) {
+            currentMusic.stop();
+        }
+    }
+
+    public Sound getSound(String key) {
+        return sounds.get(key);
+    }
+
+    public void playSound(String key) {
+        Sound sound = sounds.get(key);
+        if (sound != null) {
+            sound.play();
+        }
+    }
+
+    public void dispose() {
+        for (Texture texture : textures.values()) {
+            texture.dispose();
+        }
+        textures.clear();
+
+        for (Sound sound : sounds.values()) {
+            sound.dispose();
+        }
+        sounds.clear();
+
+        for (Music music : musicTracks.values()) {
+            music.dispose();
+        }
+        musicTracks.clear();
+        currentMusic = null;
+    }
 }
