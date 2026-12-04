@@ -1,14 +1,18 @@
 package com.groupa.backend.controller;
 
-/**
- * Lightweight health-check endpoint consumed by ScoreboardFacade.checkHealth(...).
- */
-// TODO: Add @RestController, @RequestMapping("/api/health"), and @CrossOrigin(origins = "*")
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/health")
+@CrossOrigin(origins = "*")
 public class HealthController {
 
-    // =========================================================================
-    // REST ENDPOINTS
-    // =========================================================================
-    // TODO: Implement GET /api/health -> @GetMapping
-    //       Return HTTP 200 OK (e.g., ResponseEntity.ok("OK")) so the Frontend knows the Backend is online.
+    @GetMapping
+    public ResponseEntity<String> checkHealth() {
+        return ResponseEntity.ok("OK");
+    }
 }
