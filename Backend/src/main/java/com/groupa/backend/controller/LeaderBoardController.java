@@ -1,5 +1,6 @@
 package com.groupa.backend.controller;
 
+import com.groupa.backend.dto.ScoreSubmissionResponse;
 import com.groupa.backend.model.LeaderBoard;
 import com.groupa.backend.service.LeaderBoardService;
 import org.springframework.http.HttpStatus;
@@ -29,9 +30,13 @@ public class LeaderBoardController {
     }
 
     @PostMapping
-    public ResponseEntity<LeaderBoard> createScore(@RequestBody LeaderBoard leaderBoard) {
-        LeaderBoard saved = leaderBoardService.createLeaderBoard(leaderBoard);
-        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    public ResponseEntity<ScoreSubmissionResponse> createScore(@RequestBody LeaderBoard leaderBoard) {
+        ScoreSubmissionResponse result = leaderBoardService.submitScore(
+            leaderBoard.getPlayerName(),
+            leaderBoard.getPoint()
+        );
+        HttpStatus status = result.isCreated() ? HttpStatus.CREATED : HttpStatus.OK;
+        return ResponseEntity.status(status).body(result);
     }
 
     @GetMapping
