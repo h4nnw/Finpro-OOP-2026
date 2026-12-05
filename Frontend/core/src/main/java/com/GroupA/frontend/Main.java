@@ -1,6 +1,14 @@
 package com.GroupA.frontend;
 
+import com.GroupA.frontend.input.InputHandler;
+import com.GroupA.frontend.mediator.BoardReferee;
+import com.GroupA.frontend.model.MahjongBoard;
+import com.GroupA.frontend.network.LeaderBoardFacade;
+import com.GroupA.frontend.pool.TilePool;
+import com.GroupA.frontend.ui.GameHUD;
 import com.badlogic.gdx.ApplicationAdapter;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.scenes.scene2d.Stage;
 
 /**
  * Main LibGDX Application entry point (corresponds to MahjongGame in the UML diagram).
@@ -13,8 +21,21 @@ public class Main extends ApplicationAdapter {
     // =========================================================================
     // TODO: Declare player/leaderboard constants & state (e.g., PLAYER_NAME, LEADERBOARD_SIZE = 5,
     //       LeaderBoardFacade scoreboard, boolean scoreSubmitted)
+    private static final String PLAYER_NAME = "kimi";
+    private static final int LEADERBOARD_SIZE = 5;
+
+    private LeaderBoardFacade scoreboard;
+    private boolean scoreSubmitted = false;
     // TODO: Declare rendering tools (e.g., SpriteBatch / Stage) and core game components
     //       (TilePool, MahjongBoard, InputHandler, BoardReferee, GameHUD)
+    private SpriteBatch batch;
+    private Stage stage;
+
+    private TilePool tilePool;
+    private MahjongBoard board;
+    private InputHandler inputHandler;
+    private BoardReferee referee;
+    private GameHUD gameHUD;
 
     // =========================================================================
     // UML / LIBGDX LIFECYCLE METHODS
