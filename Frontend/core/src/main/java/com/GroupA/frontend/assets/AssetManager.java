@@ -23,7 +23,8 @@ public class AssetManager {
     // =========================================================================
     // CONSTRUCTOR
     // =========================================================================
-    private AssetManager() { }
+    private AssetManager() {
+    }
 
     // =========================================================================
     // UML METHODS
@@ -95,18 +96,18 @@ public class AssetManager {
     public void dispose() {
         for (Texture texture : textures.values()) {
             texture.dispose();
-        }
-        textures.clear();
+            textures.clear();
 
-        for (Sound sound : sounds.values()) {
-            sound.dispose();
-        }
-        sounds.clear();
+            for (Sound sound : sounds.values()) {
+                sound.dispose();
+            }
+            sounds.clear();
 
-        for (Music music : musicTracks.values()) {
-            music.dispose();
+            for (Music music : musicTracks.values()) {
+                music.dispose();
+            }
+            musicTracks.clear();
+            currentMusic = null;
         }
-        musicTracks.clear();
-        currentMusic = null;
     }
 }
