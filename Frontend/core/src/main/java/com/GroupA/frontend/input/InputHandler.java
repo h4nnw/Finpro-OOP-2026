@@ -5,6 +5,8 @@ import com.GroupA.frontend.model.Tile;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.viewport.Viewport;
 
 import java.util.List;
 
@@ -20,6 +22,8 @@ public class InputHandler extends InputAdapter {
     private List<Tile> activeTiles;
     private float tileWidth = 48f;
     private float tileHeight = 64f;
+    private Viewport viewport;
+    private final Vector2 touchPoint = new Vector2();
 
     // CONSTRUCTORS & LIBGDX INPUT WIRING
     // TODO: Implement constructor / setter for GameMediator and hook into LibGDX input processing
@@ -34,6 +38,10 @@ public class InputHandler extends InputAdapter {
 
     public void setMediator(GameMediator mediator) {
         this.mediator = mediator;
+    }
+
+    public void setViewport(Viewport viewport) {
+        this.viewport = viewport;
     }
 
     public void setBoardTiles(List<Tile> activeTiles, float tileWidth, float tileHeight) {
@@ -57,9 +65,18 @@ public class InputHandler extends InputAdapter {
             return false;
         }
 
-        // Flip Y from top-left screen coordinates to bottom-left LibGDX world coordinates
-        float worldX = screenX;
-        float worldY = Gdx.graphics.getHeight() - screenY;
+        float worldX;
+        float worldY;
+        if (viewport != null) {
+            touchPoint.set(screenX, screenY);
+            viewport.unproject(touchPoint);
+            worldX = touchPoint.x;
+            worldY = touchPoint.y;
+        } else {
+            // Flip Y from top-left screen coordinates to bottom-left LibGDX world coordinates
+            worldX = screenX;
+            worldY = Gdx.graphics.getHeight() - screenY;
+        }
 
         Tile topHit = null;
         for (Tile tile : activeTiles) {
