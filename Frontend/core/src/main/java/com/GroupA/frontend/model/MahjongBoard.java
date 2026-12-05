@@ -14,8 +14,8 @@ import java.util.List;
  */
 public class MahjongBoard {
 
-    private static final long MATCH_POINTS = 100L;
-    private static final long SHUFFLE_PENALTY = 50L;
+    private static final long MATCH_POINTS = 100L; // nambah 100 tiap match (kalo jago)
+    private static final long SHUFFLE_PENALTY = 50L; //woy kejauhan penaltinya gblk
 
     private GameMediator mediator;
     private final List<BoardObserver> observers = new ArrayList<>();
@@ -197,6 +197,8 @@ public class MahjongBoard {
             return;
         }
 
+        boolean hadAvailableMatches = countAvailableMatches() > 0; //skips if available matches = 0
+
         List<String> remainingFaces = new ArrayList<>(activeTiles.size());
         for (Tile tile : activeTiles) {
             remainingFaces.add(tile.getFace());
@@ -208,10 +210,13 @@ public class MahjongBoard {
             activeTiles.get(i).setFace(remainingFaces.get(i));
         }
 
-        score = Math.max(0L, score - SHUFFLE_PENALTY);
+        if (hadAvailableMatches) {
+            // score deduction +30s to stopwatch
+            score = Math.max(0L, score - SHUFFLE_PENALTY);
+            notifyScoreChanged();
+        }
 
         notifyBoardShuffled();
-        notifyScoreChanged();
     }
 
     private boolean facesMatch(String faceA, String faceB) {
