@@ -32,8 +32,8 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Main LibGDX Application entry point (corresponds to MahjongGame in the UML diagram).
- * Launched by Lwjgl3Launcher.
+ - Main LibGDX Application entry point (corresponds to MahjongGame in the UML diagram).
+ - Launched by Lwjgl3Launcher.
  */
 public class Main extends ApplicationAdapter {
 
@@ -45,18 +45,23 @@ public class Main extends ApplicationAdapter {
 
     private static final int TILE_WIDTH = 42;
     private static final int TILE_HEIGHT = 50;
-    private static final float Z_OFFSET = 4f;
+    private static final float TILE_DRAW_WIDTH = 49f;
+    private static final float TILE_DRAW_HEIGHT = 57f;
+    private static final float TILE_DRAW_OFFSET_X = -2f;
+    private static final float TILE_DRAW_OFFSET_Y = -2f;
+    private static final float Z_OFFSET_X = -4f;
+    private static final float Z_OFFSET_Y = 4f;
     private static final int TILE_FACE_COUNT = 21;
     private static final String BGM_KEY = "Olivia Rodrigo Instruments";
     private static final float BGM_VOLUME = 0.35f;
 
     private static final Color SELECTED_TILE_TINT = new Color(1f, 0.92f, 0.45f, 1f);
-    private static final Color BLOCKED_TILE_TINT = new Color(0.78f, 0.78f, 0.82f, 1f);
+    private static final Color BLOCKED_TILE_TINT = new Color(0.62f, 0.62f, 0.68f, 1f);
 
     private static final Comparator<Tile> TILE_DRAW_ORDER = (a, b) -> {
         int zCmp = Integer.compare(a.getZ(), b.getZ());
         if (zCmp != 0) return zCmp;
-        int yCmp = Integer.compare(b.getY(), a.getY());
+        int yCmp = Integer.compare(a.getY(), b.getY());
         if (yCmp != 0) return yCmp;
         return Integer.compare(a.getX(), b.getX());
     };
@@ -220,9 +225,9 @@ public class Main extends ApplicationAdapter {
                 batch.setColor(Color.WHITE);
             }
 
-            float drawX = tile.getX() + tile.getZ() * Z_OFFSET;
-            float drawY = tile.getY() + tile.getZ() * Z_OFFSET;
-            batch.draw(tileTexture, drawX, drawY, TILE_WIDTH, TILE_HEIGHT);
+            float drawX = tile.getX() + tile.getZ() * Z_OFFSET_X + TILE_DRAW_OFFSET_X;
+            float drawY = tile.getY() + tile.getZ() * Z_OFFSET_Y + TILE_DRAW_OFFSET_Y;
+            batch.draw(tileTexture, drawX, drawY, TILE_DRAW_WIDTH, TILE_DRAW_HEIGHT);
         }
 
         batch.setColor(Color.WHITE);
@@ -508,7 +513,6 @@ public class Main extends ApplicationAdapter {
             }
         }
     }
-
 
     private void submitScoreOnRunEnd() {
         if (scoreSubmitted) {

@@ -7,19 +7,25 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 
+/**
+ - Design Pattern: Observer (Concrete Observer)
+ - Displays live HUD stats, button hitboxes, the New Game shape-selection popup,
+ - and scoreboard/leaderboard updates in a 16:9 (1280x720) presentation layout.
+ */
 public class GameHUD implements BoardObserver {
 
     public static final float WORLD_WIDTH = 1280f;
     public static final float WORLD_HEIGHT = 720f;
+    public static final String[] SHAPE_CHOICES = {"Flower", "Butterfly", "Bird", "Music"};
 
     // =========================================================================
     // ATTRIBUTES & UI COMPONENTS
@@ -35,22 +41,32 @@ public class GameHUD implements BoardObserver {
     private final BitmapFont titleFont;
     private final BitmapFont uiFont;
     private final GlyphLayout layout = new GlyphLayout();
-    private final ShapeRenderer shapes;
-    private final boolean ownsShapes;
 
-    private Texture buttonTexture;
-    private Texture scoreboardCardTexture;
+    // Textures from AssetManager
+    private Texture btnTexture;
+    private Texture shapesBtnTexture;
 
+    // New Game -> Select Shape popup state
+    private boolean showShapePopup = false;
+    private String selectedShape = null;
+    private Consumer<String> onShapeSelected;
+
+    // Suppliers for live board/score state
     private final LongSupplier scoreSupplier;
     private final IntSupplier remainingTilesSupplier;
     private final IntSupplier matchesAvailableSupplier;
 
-    private final Rectangle topBannerBounds = new Rectangle(0f, 646f, 1280f, 74f);
+    // Layout bounds in 1280x720 world units aligned with background.jpg
+    private final Rectangle topBannerBounds = new Rectangle(0f, 625f, 1280f, 85f);
     private final Rectangle newGameButtonBounds = new Rectangle(32f, 562f, 178f, 52f);
     private final Rectangle reshuffleButtonBounds = new Rectangle(246f, 562f, 226f, 52f);
-    private final Rectangle scoreboardCardBounds = new Rectangle(915f, 108f, 325f, 515f);
+    private final Rectangle shapesPopupBounds = new Rectangle(32f, 214f, 230f, 336f);
+    private final Rectangle[] shapeChoiceBounds = new Rectangle[SHAPE_CHOICES.length];
+    private final Rectangle tileBoardBounds = new Rectangle(90f, 110f, 730f, 420f);
+    private final Rectangle scoreboardCardBounds = new Rectangle(895f, 108f, 325f, 495f);
     private final Rectangle bottomBarBounds = new Rectangle(0f, 0f, 1280f, 68f);
 
+    // Scoreboard & end-of-run UI state
     private String scoreboardStatus = "";
     private final List<String> leaderboardLines = new ArrayList<>();
     private boolean runEnded = false;
@@ -64,8 +80,6 @@ public class GameHUD implements BoardObserver {
             new FitViewport(WORLD_WIDTH, WORLD_HEIGHT),
             new BitmapFont(),
             new BitmapFont(),
-            new ShapeRenderer(),
-            true,
             () -> 0L,
             () -> 144,
             () -> 0
@@ -76,29 +90,6 @@ public class GameHUD implements BoardObserver {
         Viewport viewport,
         BitmapFont titleFont,
         BitmapFont uiFont,
-        ShapeRenderer shapes,
-        LongSupplier scoreSupplier,
-        IntSupplier remainingTilesSupplier,
-        IntSupplier matchesAvailableSupplier
-    ) {
-        this(
-            viewport,
-            titleFont,
-            uiFont,
-            shapes,
-            false,
-            scoreSupplier,
-            remainingTilesSupplier,
-            matchesAvailableSupplier
-        );
-    }
-
-    private GameHUD(
-        Viewport viewport,
-        BitmapFont titleFont,
-        BitmapFont uiFont,
-        ShapeRenderer shapes,
-        boolean ownsShapes,
         LongSupplier scoreSupplier,
         IntSupplier remainingTilesSupplier,
         IntSupplier matchesAvailableSupplier
@@ -106,23 +97,59 @@ public class GameHUD implements BoardObserver {
         this.viewport = (viewport != null) ? viewport : new FitViewport(WORLD_WIDTH, WORLD_HEIGHT);
         this.titleFont = (titleFont != null) ? titleFont : new BitmapFont();
         this.uiFont = (uiFont != null) ? uiFont : new BitmapFont();
-        this.shapes = (shapes != null) ? shapes : new ShapeRenderer();
-        this.ownsShapes = ownsShapes;
         this.scoreSupplier = (scoreSupplier != null) ? scoreSupplier : () -> this.score;
         this.remainingTilesSupplier = (remainingTilesSupplier != null) ? remainingTilesSupplier : () -> this.remainingTiles;
         this.matchesAvailableSupplier = (matchesAvailableSupplier != null)
             ? matchesAvailableSupplier
             : () -> this.matchesAvailable;
+        initShapeChoiceBounds();
         refreshBoardState();
     }
 
-    public void setArtTextures(Texture buttonTexture, Texture scoreboardCardTexture) {
-        this.buttonTexture = buttonTexture;
-        this.scoreboardCardTexture = scoreboardCardTexture;
+    private void initShapeChoiceBounds() {
+        float rowWidth = 178f;
+        float rowHeight = 50f;
+        float gap = 10f;
+        float rowX = shapesPopupBounds.x + (shapesPopupBounds.width - rowWidth) / 2f;
+        float topRowY = shapesPopupBounds.y + shapesPopupBounds.height - 118f;
+
+        for (int i = 0; i < SHAPE_CHOICES.length; i++) {
+            float y = topRowY - i * (rowHeight + gap);
+            shapeChoiceBounds[i] = new Rectangle(rowX, y, rowWidth, rowHeight);
+        }
+    }
+
+    public void setButtonTextures(Texture btnTexture, Texture shapesBtnTexture) {
+        this.btnTexture = btnTexture;
+        this.shapesBtnTexture = shapesBtnTexture;
+    }
+
+    public void setOnShapeSelected(Consumer<String> onShapeSelected) {
+        this.onShapeSelected = onShapeSelected;
+    }
+
+    public void onNewGamePressed() {
+        this.showShapePopup = !this.showShapePopup;
+    }
+
+    public void setShowShapePopup(boolean showShapePopup) {
+        this.showShapePopup = showShapePopup;
+    }
+
+    public boolean isShapePopupVisible() {
+        return showShapePopup;
+    }
+
+    public String getSelectedShape() {
+        return selectedShape;
     }
 
     public Viewport getViewport() {
         return viewport;
+    }
+
+    public Rectangle getTileBoardBounds() {
+        return tileBoardBounds;
     }
 
     public void resize(int width, int height) {
@@ -149,6 +176,27 @@ public class GameHUD implements BoardObserver {
         return !runEnded && reshuffleButtonBounds.contains(worldX, worldY);
     }
 
+    /**
+     - Checks whether a click inside the open shape popup hit one of the shape choices
+     - ("Flower", "Butterfly", "Bird", or "Music"). Returns the chosen shape or null.
+     */
+    public String getClickedShape(float worldX, float worldY) {
+        if (!showShapePopup) {
+            return null;
+        }
+        for (int i = 0; i < SHAPE_CHOICES.length; i++) {
+            if (shapeChoiceBounds[i].contains(worldX, worldY)) {
+                this.selectedShape = SHAPE_CHOICES[i];
+                this.showShapePopup = false;
+                if (onShapeSelected != null) {
+                    onShapeSelected.accept(this.selectedShape);
+                }
+                return this.selectedShape;
+            }
+        }
+        return null;
+    }
+
     public void setRunEnded(boolean runEnded, boolean boardCleared) {
         this.runEnded = runEnded;
         this.boardCleared = boardCleared;
@@ -161,56 +209,20 @@ public class GameHUD implements BoardObserver {
 
         viewport.apply();
         batch.setProjectionMatrix(viewport.getCamera().combined);
-        shapes.setProjectionMatrix(viewport.getCamera().combined);
-
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
-
-        shapes.setColor(0.91f, 0.71f, 0.77f, 1f);
-        shapes.rect(topBannerBounds.x, topBannerBounds.y, topBannerBounds.width, topBannerBounds.height);
-
-        if (buttonTexture == null) {
-            shapes.setColor(0.56f, 0.60f, 0.41f, 1f);
-            shapes.rect(
-                newGameButtonBounds.x,
-                newGameButtonBounds.y,
-                newGameButtonBounds.width,
-                newGameButtonBounds.height
-            );
-            shapes.rect(
-                reshuffleButtonBounds.x,
-                reshuffleButtonBounds.y,
-                reshuffleButtonBounds.width,
-                reshuffleButtonBounds.height
-            );
-        }
-
-        if (scoreboardCardTexture == null) {
-            shapes.setColor(0.98f, 0.97f, 0.96f, 0.95f);
-            shapes.rect(
-                scoreboardCardBounds.x,
-                scoreboardCardBounds.y,
-                scoreboardCardBounds.width,
-                scoreboardCardBounds.height
-            );
-        }
-
-        shapes.setColor(0.36f, 0.29f, 0.27f, 1f);
-        shapes.rect(bottomBarBounds.x, bottomBarBounds.y, bottomBarBounds.width, bottomBarBounds.height);
-
-        shapes.end();
 
         batch.begin();
 
-        if (buttonTexture != null) {
+        // Action buttons
+        if (btnTexture != null) {
             batch.draw(
-                buttonTexture,
+                btnTexture,
                 newGameButtonBounds.x,
                 newGameButtonBounds.y,
                 newGameButtonBounds.width,
                 newGameButtonBounds.height
             );
             batch.draw(
-                buttonTexture,
+                btnTexture,
                 reshuffleButtonBounds.x,
                 reshuffleButtonBounds.y,
                 reshuffleButtonBounds.width,
@@ -218,16 +230,7 @@ public class GameHUD implements BoardObserver {
             );
         }
 
-        if (scoreboardCardTexture != null) {
-            batch.draw(
-                scoreboardCardTexture,
-                scoreboardCardBounds.x,
-                scoreboardCardBounds.y,
-                scoreboardCardBounds.width,
-                scoreboardCardBounds.height
-            );
-        }
-
+        // Top pink banner title
         titleFont.setColor(0.62f, 0.25f, 0.36f, 1f);
         drawCenteredText(
             batch,
@@ -239,7 +242,7 @@ public class GameHUD implements BoardObserver {
             topBannerBounds.height
         );
 
-        // Button labels
+        // Action button labels
         uiFont.setColor(Color.WHITE);
         drawCenteredText(
             batch,
@@ -260,35 +263,83 @@ public class GameHUD implements BoardObserver {
             reshuffleButtonBounds.height
         );
 
+        // Right lace scoreboard card
         renderScoreboardCard(batch);
 
+        // Bottom status bar
         renderBottomBar(batch);
+
+        // Popup directly beneath New Game showing shape choices
+        if (showShapePopup) {
+            renderShapePopup(batch);
+        }
 
         batch.end();
     }
 
-    private void renderScoreboardCard(SpriteBatch batch) {
-        float topY = scoreboardCardBounds.y + scoreboardCardBounds.height - 56f;
+    private void renderShapePopup(SpriteBatch batch) {
+        if (shapesBtnTexture != null) {
+            batch.draw(
+                shapesBtnTexture,
+                shapesPopupBounds.x,
+                shapesPopupBounds.y,
+                shapesPopupBounds.width,
+                shapesPopupBounds.height
+            );
+        }
 
         uiFont.setColor(0.22f, 0.20f, 0.22f, 1f);
-        drawCenteredText(batch, uiFont, "Highest Score", scoreboardCardBounds.x, topY - 24f, scoreboardCardBounds.width, 32f);
-        drawCenteredText(batch, uiFont, String.valueOf(score), scoreboardCardBounds.x, topY - 58f, scoreboardCardBounds.width, 30f);
+        drawCenteredText(
+            batch,
+            uiFont,
+            "Select Shape",
+            shapesPopupBounds.x,
+            shapesPopupBounds.y + shapesPopupBounds.height - 62f,
+            shapesPopupBounds.width,
+            34f
+        );
 
-        float lineY = topY - 105f;
+        uiFont.setColor(Color.WHITE);
+        for (int i = 0; i < SHAPE_CHOICES.length; i++) {
+            Rectangle choice = shapeChoiceBounds[i];
+            drawCenteredText(batch, uiFont, SHAPE_CHOICES[i], choice.x, choice.y, choice.width, choice.height);
+        }
+    }
+
+    private void renderScoreboardCard(SpriteBatch batch) {
+        uiFont.setColor(0.22f, 0.20f, 0.22f, 1f);
+
+        // Score header near the top of the inner cream box
+        drawCenteredText(batch, uiFont, "Highest Score", scoreboardCardBounds.x, 514f, scoreboardCardBounds.width, 30f);
+        drawCenteredText(batch, uiFont, String.valueOf(score), scoreboardCardBounds.x, 480f, scoreboardCardBounds.width, 30f);
+
+        // Vertically center the status / end-of-run / leaderboard rows inside the middle of the lace card
+        float rowStep = 30f;
+        int rowCount = leaderboardLines.size()
+            + (!scoreboardStatus.isEmpty() ? 1 : 0)
+            + (runEnded ? 1 : 0);
+
+        if (rowCount == 0) {
+            return;
+        }
+
+        float areaCenterY = 330f;
+        float currentRowTop = areaCenterY + (rowCount * rowStep) / 2f;
+
         if (!scoreboardStatus.isEmpty()) {
-            drawCenteredText(batch, uiFont, scoreboardStatus, scoreboardCardBounds.x, lineY - 20f, scoreboardCardBounds.width, 24f);
-            lineY -= 34f;
+            drawCenteredText(batch, uiFont, scoreboardStatus, scoreboardCardBounds.x, currentRowTop - rowStep, scoreboardCardBounds.width, rowStep);
+            currentRowTop -= rowStep;
         }
 
         if (runEnded) {
             String endMsg = boardCleared ? "Board Cleared!" : "Game Over";
-            drawCenteredText(batch, uiFont, endMsg, scoreboardCardBounds.x, lineY - 20f, scoreboardCardBounds.width, 24f);
-            lineY -= 32f;
+            drawCenteredText(batch, uiFont, endMsg, scoreboardCardBounds.x, currentRowTop - rowStep, scoreboardCardBounds.width, rowStep);
+            currentRowTop -= rowStep;
         }
 
         for (String line : leaderboardLines) {
-            drawCenteredText(batch, uiFont, line, scoreboardCardBounds.x, lineY - 20f, scoreboardCardBounds.width, 24f);
-            lineY -= 28f;
+            drawCenteredText(batch, uiFont, line, scoreboardCardBounds.x, currentRowTop - rowStep, scoreboardCardBounds.width, rowStep);
+            currentRowTop -= rowStep;
         }
     }
 
@@ -296,7 +347,6 @@ public class GameHUD implements BoardObserver {
         uiFont.setColor(Color.WHITE);
 
         drawCenteredText(batch, uiFont, formatTime(elapsedTime), 24f, 0f, 140f, bottomBarBounds.height);
-
         drawStatColumn(batch, String.valueOf(moves), "moves", 360f);
         drawStatColumn(batch, String.valueOf(remainingTiles), "tile count", 500f);
         drawStatColumn(batch, String.valueOf(matchesAvailable), "matches available", 710f);
@@ -384,6 +434,7 @@ public class GameHUD implements BoardObserver {
         leaderboardLines.clear();
         runEnded = false;
         boardCleared = false;
+        showShapePopup = false;
         score = 0L;
         moves = 0;
         shuffleCount = 0;
@@ -397,9 +448,6 @@ public class GameHUD implements BoardObserver {
         }
         if (uiFont != null && uiFont != titleFont) {
             uiFont.dispose();
-        }
-        if (ownsShapes && shapes != null) {
-            shapes.dispose();
         }
     }
 }
