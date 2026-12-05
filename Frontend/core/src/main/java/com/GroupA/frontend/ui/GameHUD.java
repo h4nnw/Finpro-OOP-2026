@@ -25,6 +25,7 @@ public class GameHUD implements BoardObserver {
 
     public static final float WORLD_WIDTH = 1280f;
     public static final float WORLD_HEIGHT = 720f;
+    public static final float SHUFFLE_TIME_PENALTY_SECONDS = 90f;
     public static final String[] SHAPE_CHOICES = {"Flower", "Butterfly", "Bird", "Music"};
 
     // =========================================================================
@@ -60,15 +61,20 @@ public class GameHUD implements BoardObserver {
     private final Rectangle topBannerBounds = new Rectangle(0f, 625f, 1280f, 85f);
     private final Rectangle newGameButtonBounds = new Rectangle(32f, 562f, 178f, 52f);
     private final Rectangle reshuffleButtonBounds = new Rectangle(246f, 562f, 226f, 52f);
+    private final Rectangle accountButtonBounds = new Rectangle(508f, 562f, 196f, 52f);
     private final Rectangle shapesPopupBounds = new Rectangle(32f, 214f, 230f, 336f);
     private final Rectangle[] shapeChoiceBounds = new Rectangle[SHAPE_CHOICES.length];
     private final Rectangle tileBoardBounds = new Rectangle(90f, 110f, 730f, 420f);
     private final Rectangle scoreboardCardBounds = new Rectangle(895f, 108f, 325f, 495f);
     private final Rectangle bottomBarBounds = new Rectangle(0f, 0f, 1280f, 68f);
 
-    // Scoreboard & end-of-run UI state
+    // Scoreboard, account & end-of-run UI state
+    private String playerName = "Guest";
+    private Integer personalBestSeconds = null;
+    private boolean guestMode = true;
     private String scoreboardStatus = "";
     private final List<String> leaderboardLines = new ArrayList<>();
+    private final List<String> leaderboardPlayers = new ArrayList<>();
     private boolean runEnded = false;
     private boolean boardCleared = false;
 
@@ -176,6 +182,31 @@ public class GameHUD implements BoardObserver {
         return !runEnded && reshuffleButtonBounds.contains(worldX, worldY);
     }
 
+    public boolean isAccountButtonClicked(float worldX, float worldY) {
+        return accountButtonBounds.contains(worldX, worldY);
+    }
+
+    public void setPlayerSession(String username, Integer personalBestSeconds, boolean guest) {
+        this.playerName = (username != null && !username.trim().isEmpty()) ? username.trim() : "Guest";
+        this.personalBestSeconds = (personalBestSeconds != null && personalBestSeconds >= 0) ? personalBestSeconds : null;
+        this.guestMode = guest;
+    }
+
+    public int getElapsedSeconds() {
+        return Math.max(0, (int) elapsedTime);
+    }
+
+    public String getScoreboardStatus() {
+        return scoreboardStatus;
+    }
+
+    public static String formatDuration(int totalSeconds) {
+        int safe = Math.max(0, totalSeconds);
+        int mins = safe / 60;
+        int secs = safe % 60;
+        return String.format("%02d:%02d", mins, secs);
+    }
+
     /**
      - Checks whether a click inside the open shape popup hit one of the shape choices
      - ("Flower", "Butterfly", "Bird", or "Music"). Returns the chosen shape or null.
@@ -228,9 +259,16 @@ public class GameHUD implements BoardObserver {
                 reshuffleButtonBounds.width,
                 reshuffleButtonBounds.height
             );
+            batch.draw(
+                btnTexture,
+                accountButtonBounds.x,
+                accountButtonBounds.y,
+                accountButtonBounds.width,
+                accountButtonBounds.height
+            );
         }
 
-        // Top pink banner title
+        // Top pink banner title & active player badge
         titleFont.setColor(0.62f, 0.25f, 0.36f, 1f);
         drawCenteredText(
             batch,
@@ -241,6 +279,10 @@ public class GameHUD implements BoardObserver {
             topBannerBounds.width,
             topBannerBounds.height
         );
+
+        uiFont.setColor(0.62f, 0.25f, 0.36f, 1f);
+        String playerBadge = guestMode ? "Guest (Offline)" : "Player: " + playerName;
+        drawCenteredText(batch, uiFont, playerBadge, 900f, 625f, 350f, 85f);
 
         // Action button labels
         uiFont.setColor(Color.WHITE);
@@ -261,6 +303,15 @@ public class GameHUD implements BoardObserver {
             reshuffleButtonBounds.y,
             reshuffleButtonBounds.width,
             reshuffleButtonBounds.height
+        );
+        drawCenteredText(
+            batch,
+            uiFont,
+            "Switch User",
+            accountButtonBounds.x,
+            accountButtonBounds.y,
+            accountButtonBounds.width,
+            accountButtonBounds.height
         );
 
         // Right lace scoreboard card
@@ -307,14 +358,22 @@ public class GameHUD implements BoardObserver {
     }
 
     private void renderScoreboardCard(SpriteBatch batch) {
-        uiFont.setColor(0.22f, 0.20f, 0.22f, 1f);
+        Color defaultTextColor = new Color(0.22f, 0.20f, 0.22f, 1f);
+        Color accentTextColor = new Color(0.62f, 0.25f, 0.36f, 1f);
+        uiFont.setColor(defaultTextColor);
 
-        // Score header near the top of the inner cream box
-        drawCenteredText(batch, uiFont, "Highest Score", scoreboardCardBounds.x, 514f, scoreboardCardBounds.width, 30f);
-        drawCenteredText(batch, uiFont, String.valueOf(score), scoreboardCardBounds.x, 480f, scoreboardCardBounds.width, 30f);
+        // Time header near the top of the inner cream box
+        drawCenteredText(batch, uiFont, "Time", scoreboardCardBounds.x, 518f, scoreboardCardBounds.width, 28f);
+        drawCenteredText(batch, uiFont, formatTime(elapsedTime), scoreboardCardBounds.x, 488f, scoreboardCardBounds.width, 28f);
+        if (!guestMode) {
+            uiFont.setColor(accentTextColor);
+            String bestText = "Best: " + (personalBestSeconds != null ? formatDuration(personalBestSeconds) : "--:--");
+            drawCenteredText(batch, uiFont, bestText, scoreboardCardBounds.x, 456f, scoreboardCardBounds.width, 26f);
+            uiFont.setColor(defaultTextColor);
+        }
 
         // Vertically center the status / end-of-run / leaderboard rows inside the middle of the lace card
-        float rowStep = 30f;
+        float rowStep = 28f;
         int rowCount = leaderboardLines.size()
             + (!scoreboardStatus.isEmpty() ? 1 : 0)
             + (runEnded ? 1 : 0);
@@ -323,7 +382,7 @@ public class GameHUD implements BoardObserver {
             return;
         }
 
-        float areaCenterY = 330f;
+        float areaCenterY = 296f;
         float currentRowTop = areaCenterY + (rowCount * rowStep) / 2f;
 
         if (!scoreboardStatus.isEmpty()) {
@@ -332,15 +391,21 @@ public class GameHUD implements BoardObserver {
         }
 
         if (runEnded) {
-            String endMsg = boardCleared ? "Board Cleared!" : "Game Over";
+            String endMsg = boardCleared ? "Board Cleared!" : "Start a New Game!";
             drawCenteredText(batch, uiFont, endMsg, scoreboardCardBounds.x, currentRowTop - rowStep, scoreboardCardBounds.width, rowStep);
             currentRowTop -= rowStep;
         }
 
-        for (String line : leaderboardLines) {
-            drawCenteredText(batch, uiFont, line, scoreboardCardBounds.x, currentRowTop - rowStep, scoreboardCardBounds.width, rowStep);
+        for (int i = 0; i < leaderboardLines.size(); i++) {
+            String line = leaderboardLines.get(i);
+            String rowPlayer = (i < leaderboardPlayers.size()) ? leaderboardPlayers.get(i) : "";
+            boolean isActiveUser = !guestMode && rowPlayer.equalsIgnoreCase(playerName);
+            uiFont.setColor(isActiveUser ? accentTextColor : defaultTextColor);
+            String displayLine = isActiveUser ? ("> " + line) : line;
+            drawCenteredText(batch, uiFont, displayLine, scoreboardCardBounds.x, currentRowTop - rowStep, scoreboardCardBounds.width, rowStep);
             currentRowTop -= rowStep;
         }
+        uiFont.setColor(defaultTextColor);
     }
 
     private void renderBottomBar(SpriteBatch batch) {
@@ -399,6 +464,7 @@ public class GameHUD implements BoardObserver {
     @Override
     public void onBoardShuffled() {
         this.shuffleCount++;
+        this.elapsedTime += SHUFFLE_TIME_PENALTY_SECONDS;
         refreshBoardState();
     }
 
@@ -416,6 +482,7 @@ public class GameHUD implements BoardObserver {
 
     public void showLeaderboard(List<LeaderBoardEntry> entries) {
         leaderboardLines.clear();
+        leaderboardPlayers.clear();
         if (entries == null || entries.isEmpty()) {
             return;
         }
@@ -423,7 +490,8 @@ public class GameHUD implements BoardObserver {
         int rank = 1;
         for (LeaderBoardEntry entry : entries) {
             if (entry != null) {
-                leaderboardLines.add(rank + ". " + entry.getPlayerName() + " - " + entry.getPoint());
+                leaderboardLines.add(rank + ". " + entry.getPlayerName() + " - " + formatDuration(entry.getPoint()));
+                leaderboardPlayers.add(entry.getPlayerName());
                 rank++;
             }
         }
@@ -432,6 +500,7 @@ public class GameHUD implements BoardObserver {
     public void clearScoreboard() {
         scoreboardStatus = "";
         leaderboardLines.clear();
+        leaderboardPlayers.clear();
         runEnded = false;
         boardCleared = false;
         showShapePopup = false;

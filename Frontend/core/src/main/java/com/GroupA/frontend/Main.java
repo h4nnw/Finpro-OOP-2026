@@ -6,8 +6,10 @@ import com.GroupA.frontend.mediator.BoardReferee;
 import com.GroupA.frontend.model.MahjongBoard;
 import com.GroupA.frontend.model.Tile;
 import com.GroupA.frontend.network.LeaderBoardFacade;
+import com.GroupA.frontend.network.PlayerSession;
 import com.GroupA.frontend.observer.BoardObserver;
 import com.GroupA.frontend.pool.TilePool;
+import com.GroupA.frontend.ui.AccountOverlay;
 import com.GroupA.frontend.ui.GameHUD;
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
@@ -15,6 +17,7 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.InputMultiplexer;
 import com.badlogic.gdx.InputProcessor;
+import com.badlogic.gdx.Preferences;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -40,7 +43,9 @@ public class Main extends ApplicationAdapter {
     // =========================================================================
     // ATTRIBUTES & SCOREBOARD CONSTANTS
     // =========================================================================
-    private static final String PLAYER_NAME = "kimi";
+    private static final String PREFS_NAME = "somahjong-account";
+    private static final String PREF_LAST_USERNAME = "lastUsername";
+    private static final String SHUFFLE_PENALTY_STATUS = "+90s shuffle penalty";
     private static final int LEADERBOARD_SIZE = 5;
 
     private static final int TILE_WIDTH = 42;
@@ -86,6 +91,8 @@ public class Main extends ApplicationAdapter {
     }
 
     private LeaderBoardFacade scoreboard;
+    private PlayerSession currentSession;
+    private AccountOverlay accountOverlay;
     private boolean scoreSubmitted = false;
 
     private SpriteBatch batch;
@@ -150,6 +157,9 @@ public class Main extends ApplicationAdapter {
                 int currentCount = board.getActiveTiles().size();
                 if (!startingNewGame && currentCount < lastObservedTileCount) {
                     gameHUD.recordMove();
+                    if (SHUFFLE_PENALTY_STATUS.equals(gameHUD.getScoreboardStatus())) {
+                        gameHUD.setScoreboardStatus("");
+                    }
                 }
                 lastObservedTileCount = currentCount;
             }
@@ -157,7 +167,7 @@ public class Main extends ApplicationAdapter {
             @Override
             public void onBoardShuffled() {
                 if (referee != null && !referee.isGameOver() && !board.isNoMovesLeft()) {
-                    gameHUD.setScoreboardStatus("");
+                    gameHUD.setScoreboardStatus(SHUFFLE_PENALTY_STATUS);
                 }
             }
 
@@ -169,17 +179,62 @@ public class Main extends ApplicationAdapter {
         referee = new BoardReferee(board, tilePool, inputHandler);
         scoreboard = new LeaderBoardFacade();
 
-        Gdx.input.setInputProcessor(new InputMultiplexer(createHudInputProcessor(), inputHandler));
+        Preferences prefs = Gdx.app.getPreferences(PREFS_NAME);
+        String savedUsername = prefs.getString(PREF_LAST_USERNAME, "");
+
+        accountOverlay = new AccountOverlay(
+            stage,
+            scoreboard,
+            titleFont,
+            uiFont,
+            assets.getTexture("btn"),
+            session -> {
+                boolean wasNull = (currentSession == null);
+                boolean accountChanged = wasNull
+                    || currentSession.isGuest() != session.isGuest()
+                    || !currentSession.getUsername().equalsIgnoreCase(session.getUsername());
+
+                currentSession = session;
+                if (!session.isGuest()) {
+                    prefs.putString(PREF_LAST_USERNAME, session.getUsername());
+                    prefs.flush();
+                }
+
+                gameHUD.setPlayerSession(
+                    session.getUsername(),
+                    session.getBestTimeSeconds(),
+                    session.isGuest()
+                );
+
+                if (wasNull || accountChanged) {
+                    startNewGame();
+                }
+            },
+            () -> {
+                // Keep playing current session on Cancel
+            }
+        );
+
+        Gdx.input.setInputProcessor(new InputMultiplexer(
+            stage,
+            createOverlayInputBlocker(),
+            createHudInputProcessor(),
+            inputHandler
+        ));
 
         startNewGame();
+        accountOverlay.show(false, savedUsername);
     }
 
     @Override
     public void render() {
         float delta = Gdx.graphics.getDeltaTime();
-        gameHUD.update(delta);
+        boolean overlayVisible = accountOverlay != null && accountOverlay.isVisible();
+        if (!overlayVisible) {
+            gameHUD.update(delta);
+        }
 
-        if (referee.isGameOver()) {
+        if (currentSession != null && referee.isGameOver()) {
             gameHUD.setRunEnded(true, referee.isBoardCleared());
             submitScoreOnRunEnd();
         } else if (board.isNoMovesLeft()) {
@@ -234,6 +289,11 @@ public class Main extends ApplicationAdapter {
         batch.end();
 
         gameHUD.render(batch);
+
+        if (overlayVisible) {
+            stage.act(delta);
+            stage.draw();
+        }
     }
 
     @Override
@@ -247,6 +307,9 @@ public class Main extends ApplicationAdapter {
 
     @Override
     public void dispose() {
+        if (accountOverlay != null) {
+            accountOverlay.dispose();
+        }
         if (stage != null) {
             stage.dispose();
         }
@@ -257,6 +320,54 @@ public class Main extends ApplicationAdapter {
             gameHUD.dispose();
         }
         AssetManager.getInstance().dispose();
+    }
+
+    private InputProcessor createOverlayInputBlocker() {
+        return new InputAdapter() {
+            private boolean blocked() {
+                return accountOverlay != null && accountOverlay.isVisible();
+            }
+
+            @Override
+            public boolean touchDown(int screenX, int screenY, int pointer, int button) {
+                return blocked();
+            }
+
+            @Override
+            public boolean touchUp(int screenX, int screenY, int pointer, int button) {
+                return blocked();
+            }
+
+            @Override
+            public boolean touchDragged(int screenX, int screenY, int pointer) {
+                return blocked();
+            }
+
+            @Override
+            public boolean mouseMoved(int screenX, int screenY) {
+                return blocked();
+            }
+
+            @Override
+            public boolean scrolled(float amountX, float amountY) {
+                return blocked();
+            }
+
+            @Override
+            public boolean keyDown(int keycode) {
+                return blocked();
+            }
+
+            @Override
+            public boolean keyUp(int keycode) {
+                return blocked();
+            }
+
+            @Override
+            public boolean keyTyped(char character) {
+                return blocked();
+            }
+        };
     }
 
     private InputProcessor createHudInputProcessor() {
@@ -272,6 +383,14 @@ public class Main extends ApplicationAdapter {
                 float worldX = hudTouchPoint.x;
                 float worldY = hudTouchPoint.y;
 
+                if (gameHUD.isAccountButtonClicked(worldX, worldY)) {
+                    gameHUD.setShowShapePopup(false);
+                    String prefill = (currentSession != null && !currentSession.isGuest())
+                        ? currentSession.getUsername()
+                        : Gdx.app.getPreferences(PREFS_NAME).getString(PREF_LAST_USERNAME, "");
+                    accountOverlay.show(true, prefill);
+                    return true;
+                }
                 if (gameHUD.isNewGameClicked(worldX, worldY)) {
                     gameHUD.onNewGamePressed();
                     return true;
@@ -519,12 +638,34 @@ public class Main extends ApplicationAdapter {
             return;
         }
         scoreSubmitted = true;
-        gameHUD.setScoreboardStatus("Saving score...");
+
+        if (!referee.isBoardCleared()) {
+            gameHUD.setScoreboardStatus("No moves or shuffles left");
+            return;
+        }
+
+        if (currentSession == null || currentSession.isGuest()) {
+            gameHUD.setScoreboardStatus("Guest mode (time not saved)");
+            return;
+        }
+
+        int completionSeconds = gameHUD.getElapsedSeconds();
+        gameHUD.setScoreboardStatus("Saving time...");
         scoreboard.submitScore(
-            PLAYER_NAME,
-            board.getScore(),
+            currentSession.getUsername(),
+            completionSeconds,
             saved -> {
-                gameHUD.setScoreboardStatus("Saved as " + saved.getPlayerName());
+                currentSession.updateBestTime(saved.getPoint());
+                gameHUD.setPlayerSession(
+                    currentSession.getUsername(),
+                    currentSession.getBestTimeSeconds(),
+                    false
+                );
+                if (saved.isPersonalBestUpdated()) {
+                    gameHUD.setScoreboardStatus("New Best: " + GameHUD.formatDuration(saved.getPoint()) + "!");
+                } else {
+                    gameHUD.setScoreboardStatus("Best remains " + GameHUD.formatDuration(saved.getPoint()));
+                }
                 scoreboard.fetchLeaderboard(
                     LEADERBOARD_SIZE,
                     gameHUD::showLeaderboard,
