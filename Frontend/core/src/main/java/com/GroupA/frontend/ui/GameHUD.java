@@ -25,7 +25,7 @@ public class GameHUD implements BoardObserver {
 
     public static final float WORLD_WIDTH = 1280f;
     public static final float WORLD_HEIGHT = 720f;
-    public static final float SHUFFLE_TIME_PENALTY_SECONDS = 90f;
+    public static final float SHUFFLE_TIME_PENALTY_SECONDS = 30f;
     public static final String[] SHAPE_CHOICES = {"Flower", "Butterfly", "Bird", "Music"};
 
     // =========================================================================
@@ -464,7 +464,9 @@ public class GameHUD implements BoardObserver {
     @Override
     public void onBoardShuffled() {
         this.shuffleCount++;
-        this.elapsedTime += SHUFFLE_TIME_PENALTY_SECONDS;
+        if (this.matchesAvailable > 0) {
+            this.elapsedTime += SHUFFLE_TIME_PENALTY_SECONDS;
+        }
         refreshBoardState();
     }
 
