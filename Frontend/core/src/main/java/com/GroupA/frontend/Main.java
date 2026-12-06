@@ -45,7 +45,7 @@ public class Main extends ApplicationAdapter {
     // =========================================================================
     private static final String PREFS_NAME = "somahjong-account";
     private static final String PREF_LAST_USERNAME = "lastUsername";
-    private static final String SHUFFLE_PENALTY_STATUS = "+90s shuffle penalty";
+    private static final String SHUFFLE_PENALTY_STATUS = "+30s shuffle penalty";
     private static final int LEADERBOARD_SIZE = 5;
 
     private static final int TILE_WIDTH = 42;
@@ -109,6 +109,7 @@ public class Main extends ApplicationAdapter {
     private final List<Tile> renderOrder = new ArrayList<>();
     private BoardShape currentShape = BoardShape.FLOWER;
     private int lastObservedTileCount = 0;
+    private int lastObservedMatchesAvailable = 0;
     private boolean startingNewGame = false;
 
     @Override
@@ -162,12 +163,21 @@ public class Main extends ApplicationAdapter {
                     }
                 }
                 lastObservedTileCount = currentCount;
+                lastObservedMatchesAvailable = board.countAvailableMatches();
             }
 
             @Override
             public void onBoardShuffled() {
-                if (referee != null && !referee.isGameOver() && !board.isNoMovesLeft()) {
-                    gameHUD.setScoreboardStatus(SHUFFLE_PENALTY_STATUS);
+                boolean penalized = lastObservedMatchesAvailable > 0;
+                lastObservedMatchesAvailable = board.countAvailableMatches();
+                if (referee != null && !referee.isGameOver()) {
+                    if (board.isNoMovesLeft()) {
+                        gameHUD.setScoreboardStatus("No moves! Click Reshuffle");
+                    } else if (penalized) {
+                        gameHUD.setScoreboardStatus(SHUFFLE_PENALTY_STATUS);
+                    } else {
+                        gameHUD.setScoreboardStatus("");
+                    }
                 }
             }
 
@@ -238,9 +248,7 @@ public class Main extends ApplicationAdapter {
             gameHUD.setRunEnded(true, referee.isBoardCleared());
             submitScoreOnRunEnd();
         } else if (board.isNoMovesLeft()) {
-            gameHUD.setScoreboardStatus(
-                "No moves! Reshuffle (" + referee.getShufflesRemaining() + " left)"
-            );
+            gameHUD.setScoreboardStatus("No moves! Click Reshuffle");
         }
 
         ScreenUtils.clear(0.15f, 0.18f, 0.22f, 1f);
@@ -435,6 +443,7 @@ public class Main extends ApplicationAdapter {
             referee.startNewGame(tiles);
             inputHandler.setBoardTiles(board.getActiveTiles(), TILE_WIDTH, TILE_HEIGHT);
             lastObservedTileCount = board.getActiveTiles().size();
+            lastObservedMatchesAvailable = board.countAvailableMatches();
         } finally {
             startingNewGame = false;
         }
@@ -640,7 +649,7 @@ public class Main extends ApplicationAdapter {
         scoreSubmitted = true;
 
         if (!referee.isBoardCleared()) {
-            gameHUD.setScoreboardStatus("No moves or shuffles left");
+            gameHUD.setScoreboardStatus("Board not cleared");
             return;
         }
 
