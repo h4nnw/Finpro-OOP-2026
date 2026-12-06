@@ -124,6 +124,7 @@ public class InputHandler extends InputAdapter {
         if (tickSound != null) {
             tickSound.play(0.8f);
         }
+        
 
         if (mediator != null) {
             mediator.notify(this, "TILE_CLICKED");
