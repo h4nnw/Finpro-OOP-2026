@@ -45,7 +45,8 @@ public class AssetManager {
             loadTexture(key, "tiles/" + key + ".png");
         }
 
-        registerMusic("Olivia Rodrigo Instruments", "bgm/orsongs.mp3");
+        registerMusic("Olivia Rodrigo Instruments", "orsongs.mp3");
+        registerSound("tick", "tick.mp3");
     }
 
     public void loadTexture(String key, String path) {
@@ -67,6 +68,8 @@ public class AssetManager {
         Sound sound = Gdx.audio.newSound(Gdx.files.internal(path));
         sounds.put(key, sound);
     }
+
+    public Sound getSound(String key) { return sounds.get(key); }
 
     // =========================================================================
     // ADDITIONAL HELPERS (OPTIONAL)
@@ -96,18 +99,18 @@ public class AssetManager {
     public void dispose() {
         for (Texture texture : textures.values()) {
             texture.dispose();
-            textures.clear();
-
-            for (Sound sound : sounds.values()) {
-                sound.dispose();
-            }
-            sounds.clear();
-
-            for (Music music : musicTracks.values()) {
-                music.dispose();
-            }
-            musicTracks.clear();
-            currentMusic = null;
         }
+        textures.clear();
+
+        for (Sound sound : sounds.values()) {
+            sound.dispose();
+        }
+        sounds.clear();
+
+        for (Music music : musicTracks.values()) {
+            music.dispose();
+        }
+        musicTracks.clear();
+        currentMusic = null;
     }
 }
