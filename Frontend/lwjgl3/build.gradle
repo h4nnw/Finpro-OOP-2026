@@ -19,6 +19,18 @@ apply plugin: 'io.github.fourlastor.construo'
 import io.github.fourlastor.construo.Target
 
 sourceSets.main.resources.srcDirs += [ rootProject.file('assets').path ]
+
+processResources {
+  def apiBaseUrl = (project.findProperty('apiBaseUrl') ?: '').toString().trim()
+  inputs.property('apiBaseUrl', apiBaseUrl)
+  if (!apiBaseUrl.isEmpty()) {
+    filesMatching('config.properties') {
+      filter { String line ->
+        line.startsWith('api.baseUrl=') ? "api.baseUrl=${apiBaseUrl}" : line
+      }
+    }
+  }
+}
 application.mainClass = 'com.GroupA.frontend.lwjgl3.Lwjgl3Launcher'
 application.applicationName = appName
 eclipse.project.name = appName + '-lwjgl3'
@@ -137,8 +149,8 @@ construo {
   humanName.set(appName)
   jlink {
     guessModulesFromJar.set(false)
-    // You may need to add more modules, as needed.
-    modules.addAll("java.base", "java.management", "java.desktop", "jdk.unsupported")
+    // jdk.crypto.ec + jdk.crypto.cryptoki are required for HTTPS/TLS requests to hosted backends (e.g. Railway).
+    modules.addAll("java.base", "java.management", "java.desktop", "jdk.unsupported", "jdk.crypto.ec", "jdk.crypto.cryptoki")
   }
 
   targets.configure {

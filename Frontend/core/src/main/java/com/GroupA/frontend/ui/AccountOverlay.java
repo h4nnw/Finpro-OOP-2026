@@ -62,6 +62,7 @@ public class AccountOverlay {
 
     private boolean busy = false;
     private boolean allowCancel = false;
+    private int requestGeneration = 0;
 
     public AccountOverlay(
         Stage stage,
@@ -144,7 +145,7 @@ public class AccountOverlay {
                     handleSignIn();
                     return true;
                 }
-                if (keycode == Input.Keys.ESCAPE && allowCancel && !busy) {
+                if (keycode == Input.Keys.ESCAPE && allowCancel) {
                     handleCancel();
                     return true;
                 }
@@ -180,9 +181,7 @@ public class AccountOverlay {
         guestButton.addListener(new ChangeListener() {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
-                if (!busy) {
-                    handleGuest();
-                }
+                handleGuest();
             }
         });
 
@@ -190,7 +189,7 @@ public class AccountOverlay {
         cancelButton.addListener(new ChangeListener() {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
-                if (!busy && allowCancel) {
+                if (allowCancel) {
                     handleCancel();
                 }
             }
@@ -230,6 +229,7 @@ public class AccountOverlay {
 
     public void show(boolean allowCancel, String prefillUsername) {
         this.allowCancel = allowCancel;
+        requestGeneration++;
         setBusy(false);
 
         titleLabel.setText(allowCancel ? "Switch Account" : "Welcome to So Mahjong!");
@@ -245,6 +245,7 @@ public class AccountOverlay {
     }
 
     public void hide() {
+        requestGeneration++;
         root.setVisible(false);
         setBusy(false);
         if (stage != null && stage.getKeyboardFocus() == usernameField) {
@@ -271,17 +272,24 @@ public class AccountOverlay {
             return;
         }
 
-        setStatus("Creating account...", false);
+        final int generation = ++requestGeneration;
+        setStatus("Creating account... (server may take ~20s to wake)", false);
         setBusy(true);
         facade.registerAccount(
             username,
             account -> {
+                if (generation != requestGeneration) {
+                    return;
+                }
                 hide();
                 if (onSessionSelected != null) {
                     onSessionSelected.accept(PlayerSession.fromAccount(account));
                 }
             },
             error -> {
+                if (generation != requestGeneration) {
+                    return;
+                }
                 setBusy(false);
                 setStatus(formatOfflineHint(error), true);
             }
@@ -294,17 +302,24 @@ public class AccountOverlay {
             return;
         }
 
-        setStatus("Signing in...", false);
+        final int generation = ++requestGeneration;
+        setStatus("Signing in... (server may take ~20s to wake)", false);
         setBusy(true);
         facade.loginAccount(
             username,
             account -> {
+                if (generation != requestGeneration) {
+                    return;
+                }
                 hide();
                 if (onSessionSelected != null) {
                     onSessionSelected.accept(PlayerSession.fromAccount(account));
                 }
             },
             error -> {
+                if (generation != requestGeneration) {
+                    return;
+                }
                 setBusy(false);
                 setStatus(formatOfflineHint(error), true);
             }
@@ -312,6 +327,7 @@ public class AccountOverlay {
     }
 
     private void handleGuest() {
+        requestGeneration++;
         hide();
         if (onSessionSelected != null) {
             onSessionSelected.accept(PlayerSession.guest());
@@ -319,6 +335,7 @@ public class AccountOverlay {
     }
 
     private void handleCancel() {
+        requestGeneration++;
         hide();
         if (onCancelled != null) {
             onCancelled.run();
@@ -352,8 +369,8 @@ public class AccountOverlay {
         this.busy = busy;
         createButton.setDisabled(busy);
         signInButton.setDisabled(busy);
-        guestButton.setDisabled(busy);
-        cancelButton.setDisabled(busy);
+        guestButton.setDisabled(false);
+        cancelButton.setDisabled(!allowCancel);
     }
 
     private Drawable solidDrawable(Color color) {

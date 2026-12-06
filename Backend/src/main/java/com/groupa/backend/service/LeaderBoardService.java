@@ -15,6 +15,9 @@ import java.util.UUID;
 @Service
 public class LeaderBoardService {
 
+    private static final int DEFAULT_LEADERBOARD_LIMIT = 10;
+    private static final int MAX_LEADERBOARD_LIMIT = 50;
+
     private final LeaderBoardRepository leaderBoardRepository;
     private final PlayerAccountService playerAccountService;
 
@@ -101,7 +104,10 @@ public class LeaderBoardService {
     }
 
     public List<LeaderBoard> getLeaderboard(Integer limit) {
-        return leaderBoardRepository.findTopScores(PageRequest.of(0, limit));
+        int safeLimit = (limit == null)
+            ? DEFAULT_LEADERBOARD_LIMIT
+            : Math.max(1, Math.min(MAX_LEADERBOARD_LIMIT, limit));
+        return leaderBoardRepository.findTopScores(PageRequest.of(0, safeLimit));
     }
 
     public void deleteLeaderBoard(UUID scoreId) {
