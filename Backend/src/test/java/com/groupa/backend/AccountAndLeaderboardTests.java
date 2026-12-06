@@ -15,8 +15,10 @@ import org.springframework.web.context.WebApplicationContext;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -211,5 +213,46 @@ class AccountAndLeaderboardTests {
             .andExpect(jsonPath("$", hasSize(1)))
             .andExpect(jsonPath("$[0].playerName", is("Kim Ji Soo")))
             .andExpect(jsonPath("$[0].point", is(142)));
+    }
+
+    @Test
+    void healthEndpointReturnsOk() throws Exception {
+        mockMvc.perform(get("/api/health"))
+            .andExpect(status().isOk())
+            .andExpect(content().string("OK"));
+    }
+
+    @Test
+    void deleteScoreEndpointIsDisabled() throws Exception {
+        mockMvc.perform(delete("/api/scores/00000000-0000-0000-0000-000000000000"))
+            .andExpect(status().isMethodNotAllowed());
+    }
+
+    @Test
+    void leaderboardClampsInvalidAndLargeLimits() throws Exception {
+        mockMvc.perform(post("/api/scores")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"playerName\":\"ClampPlayer\",\"point\":95}"))
+            .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/scores/leaderboard?limit=0"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)));
+
+        mockMvc.perform(get("/api/scores/leaderboard?limit=-5"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)));
+
+        mockMvc.perform(get("/api/scores/leaderboard?limit=500"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void createScoreRejectsMissingBody() throws Exception {
+        mockMvc.perform(post("/api/scores")
+                .contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error").exists());
     }
 }
