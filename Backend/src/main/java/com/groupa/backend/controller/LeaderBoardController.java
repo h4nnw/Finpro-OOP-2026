@@ -1,11 +1,11 @@
 package com.groupa.backend.controller;
 
+import com.groupa.backend.dto.ScoreSubmissionResponse;
 import com.groupa.backend.model.LeaderBoard;
 import com.groupa.backend.service.LeaderBoardService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,9 +29,16 @@ public class LeaderBoardController {
     }
 
     @PostMapping
-    public ResponseEntity<LeaderBoard> createScore(@RequestBody LeaderBoard leaderBoard) {
-        LeaderBoard saved = leaderBoardService.createLeaderBoard(leaderBoard);
-        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    public ResponseEntity<ScoreSubmissionResponse> createScore(@RequestBody(required = false) LeaderBoard leaderBoard) {
+        if (leaderBoard == null) {
+            throw new IllegalArgumentException("Score payload is required");
+        }
+        ScoreSubmissionResponse result = leaderBoardService.submitScore(
+            leaderBoard.getPlayerName(),
+            leaderBoard.getPoint()
+        );
+        HttpStatus status = result.isCreated() ? HttpStatus.CREATED : HttpStatus.OK;
+        return ResponseEntity.status(status).body(result);
     }
 
     @GetMapping
@@ -48,7 +55,8 @@ public class LeaderBoardController {
 
     @GetMapping("/leaderboard")
     public ResponseEntity<List<LeaderBoard>> getLeaderboard(@RequestParam(defaultValue = "10") Integer limit) {
-        return ResponseEntity.ok(leaderBoardService.getLeaderboard(limit));
+        int safeLimit = (limit == null) ? 10 : Math.max(1, Math.min(50, limit));
+        return ResponseEntity.ok(leaderBoardService.getLeaderboard(safeLimit));
     }
 
     @GetMapping("/above/{minValue}")
@@ -59,14 +67,5 @@ public class LeaderBoardController {
     @GetMapping("/recent")
     public ResponseEntity<List<LeaderBoard>> getRecentScores() {
         return ResponseEntity.ok(leaderBoardService.getRecentLeaderBoard());
-    }
-
-    @DeleteMapping("/{scoreId}")
-    public ResponseEntity<Void> deleteScore(@PathVariable UUID scoreId) {
-        if (leaderBoardService.getLeaderBoardByID(scoreId).isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-        leaderBoardService.deleteLeaderBoard(scoreId);
-        return ResponseEntity.noContent().build();
     }
 }

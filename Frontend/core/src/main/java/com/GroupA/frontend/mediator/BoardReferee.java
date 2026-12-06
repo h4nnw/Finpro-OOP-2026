@@ -9,15 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Design Pattern: Mediator (Concrete Mediator)
- * Coordinates interactions between InputHandler, MahjongBoard, and TilePool.
+ - Design Pattern: Mediator (Concrete Mediator)
+ - Coordinates interactions between InputHandler, MahjongBoard, and TilePool.
  */
 public class BoardReferee implements GameMediator {
-
-    // =========================================================================
-    // CONSTANTS
-    // =========================================================================
-    public static final int MAX_SHUFFLES = 5;
 
     // =========================================================================
     // UML ATTRIBUTES
@@ -27,7 +22,6 @@ public class BoardReferee implements GameMediator {
     private final InputHandler inputHandler;
 
     private Tile selectedTile;
-    private int shufflesRemaining = MAX_SHUFFLES;
     private boolean boardCleared = false;
     private boolean gameOver = false;
 
@@ -52,13 +46,12 @@ public class BoardReferee implements GameMediator {
     // =========================================================================
 
     /**
-     * Recycles any leftover active tiles into TilePool, loads the new layout,
-     * and resets referee flags for a fresh game.
+     - Recycles any leftover active tiles into TilePool, loads the new layout,
+     - and resets referee flags for a fresh game.
      */
     public void startNewGame(List<Tile> newTiles) {
         recycleRemainingTiles();
         selectedTile = null;
-        shufflesRemaining = MAX_SHUFFLES;
         boardCleared = false;
         gameOver = false;
 
@@ -80,10 +73,6 @@ public class BoardReferee implements GameMediator {
 
     public Tile getSelectedTile() {
         return selectedTile;
-    }
-
-    public int getShufflesRemaining() {
-        return shufflesRemaining;
     }
 
     public boolean isBoardCleared() {
@@ -165,12 +154,11 @@ public class BoardReferee implements GameMediator {
     }
 
     private void handleShuffleClicked() {
-        if (shufflesRemaining <= 0 || board.isBoardCleared()) {
+        if (board.isBoardCleared()) {
             return;
         }
 
         selectedTile = null;
-        shufflesRemaining--;
         board.shuffleRemaining();
         evaluateBoardState();
     }
@@ -178,9 +166,6 @@ public class BoardReferee implements GameMediator {
     private void evaluateBoardState() {
         if (board.isBoardCleared()) {
             boardCleared = true;
-            gameOver = true;
-        } else if (board.isNoMovesLeft() && shufflesRemaining <= 0) {
-            boardCleared = false;
             gameOver = true;
         }
     }

@@ -37,15 +37,15 @@ public class AssetManager {
     }
 
     public void init() {
-        loadTexture("background", "background.png");
-        loadTexture("btn", "btn.png");
-        loadTexture("btn_shapes", "btn_shapes.png");
+        loadTexture("background", "ui/background.png");
+        loadTexture("btn", "ui/btn.png");
+        loadTexture("btn_shapes", "ui/btn_shapes.png");
         for (int i = 1; i <= 21; i++) {
             String key = "tile" + i;
-            loadTexture(key, key + ".png");
+            loadTexture(key, "tiles/" + key + ".png");
         }
 
-        registerMusic("Olivia Rodrigo Instruments", "orsongs.mp3");
+        registerMusic("Olivia Rodrigo Instruments", "bgm/orsongs.mp3");
     }
 
     public void loadTexture(String key, String path) {
