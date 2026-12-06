@@ -7,18 +7,15 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.Viewport;
-import com.GroupA.frontend.assets.AssetManager;
-import com.badlogic.gdx.audio.Sound;
 
 import java.util.List;
 
 /**
- * Design Pattern: Mediator (Colleague)
- * Captures player clicks on tiles and UI controls (such as Shuffle) and notifies GameMediator.
+ - Design Pattern: Mediator (Colleague)
+ - Captures player clicks on tiles and UI controls (such as Shuffle) and notifies GameMediator.
  */
 public class InputHandler extends InputAdapter {
 
-    // TODO: Declare - mediator : GameMediator
     private GameMediator mediator;
     private Tile clickedTile;
     private List<Tile> activeTiles;
@@ -27,8 +24,9 @@ public class InputHandler extends InputAdapter {
     private Viewport viewport;
     private final Vector2 touchPoint = new Vector2();
 
+    // =========================================================================
     // CONSTRUCTORS & LIBGDX INPUT WIRING
-    // TODO: Implement constructor / setter for GameMediator and hook into LibGDX input processing
+    // =========================================================================
     public InputHandler() {
         registerInputProcessor();
     }
@@ -61,6 +59,7 @@ public class InputHandler extends InputAdapter {
             Gdx.input.setInputProcessor(this);
         }
     }
+
     @Override
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
         if (button != Input.Buttons.LEFT || activeTiles == null) {
@@ -84,7 +83,7 @@ public class InputHandler extends InputAdapter {
         for (Tile tile : activeTiles) {
             if (tile == null || !tile.isActive()) continue;
 
-            float drawX = tile.getX() + tile.getZ() * 4f;
+            float drawX = tile.getX() - tile.getZ() * 4f;
             float drawY = tile.getY() + tile.getZ() * 4f;
 
             if (worldX >= drawX && worldX <= drawX + tileWidth
@@ -114,17 +113,9 @@ public class InputHandler extends InputAdapter {
     // =========================================================================
     // UML METHODS
     // =========================================================================
-    // TODO: Implement + onTileClick(tile) : void
-    //       Triggered when the player clicks a Tile; forward the interaction to mediator.notify(...).
     public void onTileClick(Tile tile) {
         if (tile == null || !tile.isActive()) return;
         this.clickedTile = tile;
-
-        Sound tickSound = AssetManager.getInstance().getSound("tick");
-        if (tickSound != null) {
-            tickSound.play(0.8f);
-        }
-        
 
         if (mediator != null) {
             mediator.notify(this, "TILE_CLICKED");
@@ -136,6 +127,4 @@ public class InputHandler extends InputAdapter {
             mediator.notify(this, "SHUFFLE_CLICKED");
         }
     }
-    // TODO: Implement + onShuffleClick() : void
-    //       Triggered when the player clicks the Shuffle button; forward the event to mediator.notify(...).
 }

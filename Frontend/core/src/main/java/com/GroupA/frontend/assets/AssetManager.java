@@ -45,8 +45,8 @@ public class AssetManager {
             loadTexture(key, "tiles/" + key + ".png");
         }
 
-        registerMusic("Olivia Rodrigo Instruments", "orsongs.mp3");
-        registerSound("tick", "tick.mp3");
+        registerMusic("Olivia Rodrigo Instruments", "bgm/orsongs.mp3");
+        registerSound("tick", "sound/tick.mp3");
     }
 
     public void loadTexture(String key, String path) {
