@@ -1,9 +1,11 @@
 package com.GroupA.frontend.mediator;
 
+import com.GroupA.frontend.assets.AssetManager;
 import com.GroupA.frontend.input.InputHandler;
 import com.GroupA.frontend.model.MahjongBoard;
 import com.GroupA.frontend.model.Tile;
 import com.GroupA.frontend.pool.TilePool;
+import com.badlogic.gdx.audio.Sound;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -106,6 +108,10 @@ public class BoardReferee implements GameMediator {
                 break;
 
             case "TILES_MATCHED":
+                Sound tickSound = AssetManager.getInstance().getSound("tick");
+                if (tickSound != null) {
+                    tickSound.play(0.8f);
+                }
                 evaluateBoardState();
                 break;
 
