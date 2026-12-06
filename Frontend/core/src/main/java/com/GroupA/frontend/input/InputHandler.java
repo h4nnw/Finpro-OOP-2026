@@ -7,6 +7,8 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.Viewport;
+import com.GroupA.frontend.assets.AssetManager;
+import com.badlogic.gdx.audio.Sound;
 
 import java.util.List;
 
@@ -117,6 +119,12 @@ public class InputHandler extends InputAdapter {
     public void onTileClick(Tile tile) {
         if (tile == null || !tile.isActive()) return;
         this.clickedTile = tile;
+
+        Sound tickSound = AssetManager.getInstance().getSound("tick");
+        if (tickSound != null) {
+            tickSound.play(0.8f);
+        }
+
         if (mediator != null) {
             mediator.notify(this, "TILE_CLICKED");
         }
